@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.Airlink.AirticketingSystem.dto.PaymentResponseDTO;
+import com.Airlink.AirticketingSystem.exception.BadRequestException;
 import com.Airlink.AirticketingSystem.exception.ResourceNotFoundException;
 import com.Airlink.AirticketingSystem.model.Booking;
 import com.Airlink.AirticketingSystem.model.Payment;
@@ -20,7 +21,9 @@ import com.Airlink.AirticketingSystem.model.enums.PaymentStatus;
 import com.Airlink.AirticketingSystem.repository.BookingRepository;
 import com.Airlink.AirticketingSystem.repository.PaymentRepository;
 import com.Airlink.AirticketingSystem.service.PaymentService;
-import org.springframework.data.domain.PageImpl;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 @Service
 @Transactional
@@ -35,42 +38,52 @@ public class PaymentServiceImpl implements PaymentService {
     @Autowired
     private ModelMapper modelMapper;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Override
     @Transactional
     public PaymentResponseDTO createPayment(Long bookingId, Double amount, PaymentMethod method, PaymentStatus status) {
-        // Get the booking with its relationships
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", bookingId));
+        // Verify booking exists (this will throw if not found)
+        if (!bookingRepository.existsById(bookingId)) {
+            throw new ResourceNotFoundException("Booking", bookingId);
+        }
 
-        // Create the payment
-        Payment payment = new Payment();
-        payment.setBooking(booking);
-        payment.setAmount(amount);
-        payment.setMethod(method);
-        payment.setPaymentReference(generateUniquePaymentReference());
-        payment.setPaymentDate(LocalDateTime.now());
-        payment.setStatus(status);
+        // Check if payment already exists for this booking
+        if (paymentRepository.existsByBooking_Id(bookingId)) {
+            throw new BadRequestException("Payment already exists for this booking. Use update instead.");
+        }
 
-        // Save the payment
-        Payment savedPayment = paymentRepository.save(payment);
+        // Generate unique payment reference
+        String paymentReference = generateUniquePaymentReference();
+        LocalDateTime paymentDate = LocalDateTime.now();
 
-        // Update the booking's payment reference
-        booking.setPayment(savedPayment);
-        
+        // Use native SQL to insert payment without loading booking entity
+        // This completely avoids Hibernate cascade issues
+        entityManager.createNativeQuery(
+                "INSERT INTO payments (booking_id, amount, method, status, payment_reference, payment_date) " +
+                        "VALUES (:bookingId, :amount, :method, :status, :paymentReference, :paymentDate)")
+                .setParameter("bookingId", bookingId)
+                .setParameter("amount", amount)
+                .setParameter("method", method.name())
+                .setParameter("status", status.name())
+                .setParameter("paymentReference", paymentReference)
+                .setParameter("paymentDate", paymentDate)
+                .executeUpdate();
+
+        // Flush to ensure the insert is committed
+        entityManager.flush();
+
+        // Retrieve the created payment by reference
+        Payment savedPayment = paymentRepository.findByPaymentReference(paymentReference)
+                .orElseThrow(() -> new RuntimeException("Failed to retrieve created payment"));
+
         // Update booking status if payment is completed
         if (status == PaymentStatus.COMPLETED) {
-            booking.setStatus(BookingStatus.CONFIRMED);
-            
-            // Ensure the booking's payment reference is set
-            if (booking.getPayment() == null) {
-                booking.setPayment(savedPayment);
-            }
-            
-            // Save the booking with the updated status
-            bookingRepository.saveAndFlush(booking);
-        } else {
-            // Save the booking with the payment reference
-            bookingRepository.save(booking);
+            Booking bookingToUpdate = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Booking", bookingId));
+            bookingToUpdate.setStatus(BookingStatus.CONFIRMED);
+            bookingRepository.saveAndFlush(bookingToUpdate);
         }
 
         return convertToDTO(savedPayment);
@@ -109,8 +122,15 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional(readOnly = true)
     public Page<PaymentResponseDTO> getPaymentsByBooking(Long bookingId, Pageable pageable) {
-    return paymentRepository.findAllByBooking_Id(bookingId, pageable)
-        .map(this::convertToDTO);
+        return paymentRepository.findAllByBooking_Id(bookingId, pageable)
+                .map(this::convertToDTO);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PaymentResponseDTO> getPaymentsByUser(Long userId, Pageable pageable) {
+        return paymentRepository.findByBooking_User_Id(userId, pageable)
+                .map(this::convertToDTO);
     }
 
     @Override
@@ -122,36 +142,36 @@ public class PaymentServiceImpl implements PaymentService {
 
         // Get the current status before updating
         PaymentStatus oldStatus = payment.getStatus();
-        
+
         // If status is not changing, just return the current payment
         if (newStatus == oldStatus) {
             return convertToDTO(payment);
         }
-        
+
         // Update the status
         payment.setStatus(newStatus);
-        
+
         // If the payment is being marked as COMPLETED
         if (newStatus == PaymentStatus.COMPLETED) {
             // Get the booking with its relationships
             Booking booking = bookingRepository.findById(payment.getBooking().getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Booking", payment.getBooking().getId()));
-            
+
             // Update the booking status
             booking.setStatus(BookingStatus.CONFIRMED);
-            
+
             // Ensure the booking's payment reference is set
             if (booking.getPayment() == null) {
                 booking.setPayment(payment);
             }
-            
+
             // Save the booking with updated status
             bookingRepository.saveAndFlush(booking);
         }
-        
+
         // Save the payment
         Payment updatedPayment = paymentRepository.saveAndFlush(payment);
-        
+
         return convertToDTO(updatedPayment);
     }
 
@@ -181,4 +201,3 @@ public class PaymentServiceImpl implements PaymentService {
         return dto;
     }
 }
-

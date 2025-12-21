@@ -80,8 +80,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                        .accessDeniedHandler(jwtAccessDeniedHandler)
-                )
+                        .accessDeniedHandler(jwtAccessDeniedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authz -> authz
                         // Public endpoints
@@ -106,14 +105,18 @@ public class SecurityConfig {
 
                         // Admin only endpoints
                         .requestMatchers(HttpMethod.DELETE, "/api/flights/**").hasRole("ADMIN")
-                        .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/airports").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/airports/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/airports/**").hasRole("ADMIN")
 
+                        // User management - Allow AGENT to read users (for customer list)
+                        .requestMatchers(HttpMethod.GET, "/api/users/**").hasAnyRole("ADMIN", "AGENT")
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/airports/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/airports/**").hasRole("ADMIN")
+
                         // Any other request must be authenticated
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated())
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

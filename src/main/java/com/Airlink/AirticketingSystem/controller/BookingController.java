@@ -19,6 +19,9 @@ public class BookingController {
     @Autowired
     private BookingService bookingService;
 
+    @Autowired
+    private com.Airlink.AirticketingSystem.service.AuthService authService;
+
     @PostMapping
     public ResponseEntity<BookingResponseDTO> createBooking(@Valid @RequestBody BookingRequestDTO request) {
         BookingResponseDTO createdBooking = bookingService.createBooking(request);
@@ -41,7 +44,16 @@ public class BookingController {
     public ResponseEntity<Page<BookingResponseDTO>> getAllBookings(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+
+        com.Airlink.AirticketingSystem.dto.UserResponseDTO currentUser = authService.getCurrentUser();
         Pageable pageable = PageRequest.of(page, size);
+
+        // If Agent or Customer, only show their own bookings
+        if ("AGENt".equals(currentUser.getRole()) || "CUSTOMER".equals(currentUser.getRole())) {
+            Page<BookingResponseDTO> bookings = bookingService.getBookingsByUser(currentUser.getId(), pageable);
+            return ResponseEntity.ok(bookings);
+        }
+
         Page<BookingResponseDTO> bookings = bookingService.getAllBookings(pageable);
         return ResponseEntity.ok(bookings);
     }
@@ -86,4 +98,3 @@ public class BookingController {
         return ResponseEntity.noContent().build();
     }
 }
-

@@ -222,33 +222,15 @@ public class UserServiceImpl implements UserService {
             dto.setParentName(location.getParent().getName());
         }
 
-        // Set hierarchy fields
-        dto.setProvinceName(location.getProvinceName());
-        dto.setDistrictName(location.getDistrictName());
-        dto.setSectorName(location.getSectorName());
-        dto.setCellName(location.getCellName());
-        dto.setVillageName(location.getVillageName());
-        
-        // Build full hierarchy path
-        dto.setFullHierarchy(buildFullHierarchy(location));
+        // Map children IDs
+        if (location.getChildren() != null && !location.getChildren().isEmpty()) {
+            dto.setChildrenIds(location.getChildren().stream()
+                    .map(Location::getId)
+                    .toList());
+        }
 
         return dto;
     }
-    
-    private String buildFullHierarchy(Location location) {
-        if (location == null) {
-            return "";
-        }
-        
-        StringBuilder path = new StringBuilder(location.getName());
-        Location current = location.getParent();
-        
-        while (current != null) {
-            path.insert(0, current.getName() + " > ");
-            current = current.getParent();
-        }
-        
-        return path.toString();
-    }
+
 }
 

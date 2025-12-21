@@ -1,9 +1,7 @@
 package com.Airlink.AirticketingSystem.service.impl;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,31 +22,22 @@ public class LocationServiceImpl implements LocationService {
     @Autowired
     private LocationRepository locationRepository;
 
-    @Autowired
-    private ModelMapper modelMapper;
-
     @Override
     public LocationResponseDTO createLocation(String name, String code, LocationType type, Long parentId) {
-        Location location = new Location();
-        location.setName(name);
+        Location location;
         
         // Auto-generate code if not provided
         if (code == null || code.trim().isEmpty()) {
             code = generateLocationCode(type, parentId);
         }
-        location.setCode(code);
-        location.setType(type);
 
         if (parentId != null) {
             Location parent = locationRepository.findById(parentId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Location", parentId));
-            location.setParent(parent);
-            // Copy parent's hierarchy fields
-            copyParentHierarchy(location, parent);
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent location not found with ID: " + parentId));
+            location = new Location(name, code, type, parent);
+        } else {
+            location = new Location(name, code, type);
         }
-        
-        // Set the appropriate field based on type
-        setLocationHierarchyField(location);
 
         Location savedLocation = locationRepository.save(location);
         return convertToDTO(savedLocation);
@@ -90,28 +79,16 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public LocationResponseDTO updateLocation(Long id, String name, String code, LocationType type, Long parentId) {
         Location location = locationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Location", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Location not found with ID: " + id));
 
-        boolean needsHierarchyUpdate = false;
-        
         if (name != null) location.setName(name);
         if (code != null) location.setCode(code);
-        
-        if (type != null && !type.equals(location.getType())) {
-            location.setType(type);
-            needsHierarchyUpdate = true;
-        }
+        if (type != null) location.setType(type);
 
-        if (parentId != null && (location.getParent() == null || !parentId.equals(location.getParent().getId()))) {
+        if (parentId != null) {
             Location parent = locationRepository.findById(parentId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Location", parentId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Parent location not found with ID: " + parentId));
             location.setParent(parent);
-            copyParentHierarchy(location, parent);
-            needsHierarchyUpdate = true;
-        }
-        
-        if (needsHierarchyUpdate) {
-            setLocationHierarchyField(location);
         }
 
         Location updatedLocation = locationRepository.save(location);
@@ -121,27 +98,8 @@ public class LocationServiceImpl implements LocationService {
     @Override
     public void deleteLocation(Long id) {
         Location location = locationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Location", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Location not found with ID: " + id));
         locationRepository.delete(location);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public LocationResponseDTO getLocationHierarchy(Long id) {
-        Location location = locationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Location", id));
-
-        LocationResponseDTO dto = convertToDTO(location);
-
-        // Build hierarchy by going up to parent
-        List<String> hierarchyPath = new ArrayList<>();
-        Location current = location;
-        while (current != null) {
-            hierarchyPath.add(0, current.getName());
-            current = current.getParent();
-        }
-
-        return dto;
     }
 
     @Override
@@ -165,58 +123,14 @@ public class LocationServiceImpl implements LocationService {
             dto.setParentName(location.getParent().getName());
         }
 
-        // Set hierarchy fields
-        dto.setProvinceName(location.getProvinceName());
-        dto.setDistrictName(location.getDistrictName());
-        dto.setSectorName(location.getSectorName());
-        dto.setCellName(location.getCellName());
-        dto.setVillageName(location.getVillageName());
-        
-        // Build full hierarchy path
-        dto.setFullHierarchy(buildFullHierarchy(location));
+        // Map children IDs
+        if (location.getChildren() != null && !location.getChildren().isEmpty()) {
+            dto.setChildrenIds(location.getChildren().stream()
+                    .map(Location::getId)
+                    .toList());
+        }
 
         return dto;
-    }
-    
-    private void buildHierarchy(Location location, LocationResponseDTO dto) {
-        try {
-            Location current = location;
-            StringBuilder hierarchy = new StringBuilder();
-            
-            // Traverse up the hierarchy to find all levels
-            while (current != null) {
-                switch (current.getType()) {
-                    case PROVINCE:
-                        dto.setProvinceName(current.getName());
-                        break;
-                    case DISTRICT:
-                        dto.setDistrictName(current.getName());
-                        break;
-                    case SECTOR:
-                        dto.setSectorName(current.getName());
-                        break;
-                    case CELL:
-                        dto.setCellName(current.getName());
-                        break;
-                    case VILLAGE:
-                        dto.setVillageName(current.getName());
-                        break;
-                }
-                
-                // Build hierarchy string (from top to bottom)
-                if (hierarchy.length() > 0) {
-                    hierarchy.insert(0, " > ");
-                }
-                hierarchy.insert(0, current.getName());
-                
-                current = current.getParent();
-            }
-            
-            dto.setFullHierarchy(hierarchy.toString());
-        } catch (Exception e) {
-            // If hierarchy building fails, just set the current location name
-            dto.setFullHierarchy(location.getName());
-        }
     }
     
     private String generateLocationCode(LocationType type, Long parentId) {
@@ -224,67 +138,19 @@ public class LocationServiceImpl implements LocationService {
         long count = locationRepository.countByType(type);
         String prefix = getTypePrefix(type);
         
-        // Format: PREFIX + 3-digit number (e.g., KP001, KP002, etc.)
+        // Format: PREFIX + 3-digit number (e.g., CO001, PR002, etc.)
         return String.format("%s%03d", prefix, count + 1);
     }
     
     private String getTypePrefix(LocationType type) {
-        switch (type) {
-            case PROVINCE:
-                return "KP"; // Kigali Province prefix
-            case DISTRICT:
-                return "KD"; // Kigali District prefix
-            case SECTOR:
-                return "KS"; // Kigali Sector prefix
-            case CELL:
-                return "KC"; // Kigali Cell prefix
-            case VILLAGE:
-                return "KV"; // Kigali Village prefix
-            default:
-                return "KL"; // Default Kigali Location prefix
-        }
-    }
-    
-    private void copyParentHierarchy(Location location, Location parent) {
-        location.setProvinceName(parent.getProvinceName());
-        location.setDistrictName(parent.getDistrictName());
-        location.setSectorName(parent.getSectorName());
-        location.setCellName(parent.getCellName());
-        location.setVillageName(parent.getVillageName());
-    }
-    
-    private void setLocationHierarchyField(Location location) {
-        switch (location.getType()) {
-            case PROVINCE:
-                location.setProvinceName(location.getName());
-                break;
-            case DISTRICT:
-                location.setDistrictName(location.getName());
-                break;
-            case SECTOR:
-                location.setSectorName(location.getName());
-                break;
-            case CELL:
-                location.setCellName(location.getName());
-                break;
-            case VILLAGE:
-                location.setVillageName(location.getName());
-                break;
-        }
-    }
-    
-    private String buildFullHierarchy(Location location) {
-        List<String> hierarchy = new ArrayList<>();
-        Location current = location;
-        
-        // First, collect all names in reverse order (from current to top)
-        while (current != null) {
-            hierarchy.add(0, current.getName());
-            current = current.getParent();
-        }
-        
-        // Then join them with " > " separator
-        return String.join(" > ", hierarchy);
+        return switch (type) {
+            case COUNTRY -> "CO";
+            case PROVINCE -> "PR";
+            case DISTRICT -> "DI";
+            case SECTOR -> "SE";
+            case CELL -> "CE";
+            case VILLAGE -> "VI";
+        };
     }
 }
 

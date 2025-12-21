@@ -10,6 +10,7 @@ import com.Airlink.AirticketingSystem.dto.ResendVerificationRequest;
 import com.Airlink.AirticketingSystem.dto.ResetPasswordRequest;
 import com.Airlink.AirticketingSystem.dto.UserResponseDTO;
 import com.Airlink.AirticketingSystem.dto.VerifyEmailRequest;
+import com.Airlink.AirticketingSystem.dto.VerifyOtpRequest;
 import com.Airlink.AirticketingSystem.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,12 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/verify-otp")
+    public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        AuthResponse response = authService.verifyOtp(request);
         return ResponseEntity.ok(response);
     }
 

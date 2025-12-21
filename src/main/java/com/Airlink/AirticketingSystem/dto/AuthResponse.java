@@ -10,11 +10,20 @@ public class AuthResponse {
     public AuthResponse() {
     }
 
+    private boolean requireOtp;
+    private String message;
+
     public AuthResponse(String accessToken, String refreshToken, Long expiresIn, UserResponseDTO user) {
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
         this.expiresIn = expiresIn;
         this.user = user;
+        this.requireOtp = false;
+    }
+
+    public AuthResponse(boolean requireOtp, String message) {
+        this.requireOtp = requireOtp;
+        this.message = message;
     }
 
     public String getAccessToken() {
@@ -55,5 +64,21 @@ public class AuthResponse {
 
     public void setUser(UserResponseDTO user) {
         this.user = user;
+    }
+
+    public boolean isRequireOtp() {
+        return requireOtp;
+    }
+
+    public void setRequireOtp(boolean requireOtp) {
+        this.requireOtp = requireOtp;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
     }
 }

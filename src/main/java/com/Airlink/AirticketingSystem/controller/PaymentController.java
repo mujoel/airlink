@@ -20,14 +20,16 @@ public class PaymentController {
     @Autowired
     private PaymentService paymentService;
 
+    @Autowired
+    private com.Airlink.AirticketingSystem.service.AuthService authService;
+
     @PostMapping
     public ResponseEntity<PaymentResponseDTO> createPayment(@Valid @RequestBody PaymentRequestDTO request) {
         PaymentResponseDTO payment = paymentService.createPayment(
-            request.getBookingId(), 
-            request.getAmount(), 
-            request.getMethod(), 
-            request.getStatus()
-        );
+                request.getBookingId(),
+                request.getAmount(),
+                request.getMethod(),
+                request.getStatus());
         return new ResponseEntity<>(payment, HttpStatus.CREATED);
     }
 
@@ -47,7 +49,16 @@ public class PaymentController {
     public ResponseEntity<Page<PaymentResponseDTO>> getAllPayments(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+
+        com.Airlink.AirticketingSystem.dto.UserResponseDTO currentUser = authService.getCurrentUser();
         Pageable pageable = PageRequest.of(page, size);
+
+        // If Agent or Customer, only show their own payments
+        if ("AGENt".equals(currentUser.getRole()) || "CUSTOMER".equals(currentUser.getRole())) {
+            Page<PaymentResponseDTO> payments = paymentService.getPaymentsByUser(currentUser.getId(), pageable);
+            return ResponseEntity.ok(payments);
+        }
+
         Page<PaymentResponseDTO> payments = paymentService.getAllPayments(pageable);
         return ResponseEntity.ok(payments);
     }
@@ -72,6 +83,16 @@ public class PaymentController {
         return ResponseEntity.ok(payments);
     }
 
+    @GetMapping("/user/{userId}")
+    public ResponseEntity<Page<PaymentResponseDTO>> getPaymentsByUser(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<PaymentResponseDTO> payments = paymentService.getPaymentsByUser(userId, pageable);
+        return ResponseEntity.ok(payments);
+    }
+
     @PutMapping("/{id}/status")
     public ResponseEntity<PaymentResponseDTO> updatePaymentStatus(
             @PathVariable Long id,
@@ -86,4 +107,3 @@ public class PaymentController {
         return ResponseEntity.noContent().build();
     }
 }
-

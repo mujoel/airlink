@@ -63,7 +63,7 @@ public class User {
 
     // Password Reset Fields
     private String passwordResetToken;
-    
+
     private Instant passwordResetTokenExpiry;
 
     // Email Verification Fields
@@ -73,6 +73,11 @@ public class User {
     private String verificationToken;
 
     private Instant verificationTokenExpiry;
+
+    // OTP Fields
+    private String otp;
+
+    private Instant otpExpiry;
 
     // Account Lockout Fields
     @Column(nullable = false, columnDefinition = "INTEGER DEFAULT 0")
@@ -230,5 +235,21 @@ public class User {
 
     public void setLockoutUntil(Instant lockoutUntil) {
         this.lockoutUntil = lockoutUntil;
+    }
+
+    public String getOtp() {
+        return otp;
+    }
+
+    public void setOtp(String otp) {
+        this.otp = otp;
+    }
+
+    public Instant getOtpExpiry() {
+        return otpExpiry;
+    }
+
+    public void setOtpExpiry(Instant otpExpiry) {
+        this.otpExpiry = otpExpiry;
     }
 }

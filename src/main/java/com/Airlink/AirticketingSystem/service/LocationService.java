@@ -15,7 +15,6 @@ public interface LocationService {
     List<LocationResponseDTO> getChildrenLocations(Long parentId);
     LocationResponseDTO updateLocation(Long id, String name, String code, LocationType type, Long parentId);
     void deleteLocation(Long id);
-    LocationResponseDTO getLocationHierarchy(Long id);
     List<LocationResponseDTO> searchLocationsByName(String name);
 }
 

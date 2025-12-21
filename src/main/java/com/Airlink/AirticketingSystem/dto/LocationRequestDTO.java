@@ -9,17 +9,16 @@ public class LocationRequestDTO {
     @NotBlank(message = "Name is required")
     private String name;
     
-    private String code; // Optional - will be auto-generated if not provided
+    @NotBlank(message = "Code is required")
+    private String code;
     
     @NotNull(message = "Type is required")
     private LocationType type;
     
     private Long parentId;
     
-    // Default constructor
     public LocationRequestDTO() {}
     
-    // Constructor with all fields
     public LocationRequestDTO(String name, String code, LocationType type, Long parentId) {
         this.name = name;
         this.code = code;
@@ -27,7 +26,6 @@ public class LocationRequestDTO {
         this.parentId = parentId;
     }
     
-    // Getters and Setters
     public String getName() {
         return name;
     }

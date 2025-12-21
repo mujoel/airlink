@@ -73,19 +73,45 @@ public class BookingServiceImpl implements BookingService {
             throw new BadRequestException("Not enough available seats on this flight");
         }
 
-        // Generate unique booking code
-        String bookingCode = generateUniqueBookingCode();
+        // Retry logic for duplicate booking code (max 3 attempts)
+        Booking savedBooking = null;
+        int maxRetries = 3;
+        for (int attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                // Generate unique booking code
+                String bookingCode = generateUniqueBookingCode();
 
-        // Create booking
-        Booking booking = new Booking();
-        booking.setBookingCode(bookingCode);
-        booking.setBookingDate(LocalDateTime.now());
-        booking.setFlight(flight);
-        booking.setUser(user);
-        booking.setTotalAmount(request.getTotalAmount());
-        booking.setStatus(BookingStatus.PENDING);
+                // Create booking
+                Booking booking = new Booking();
+                booking.setBookingCode(bookingCode);
+                booking.setBookingDate(LocalDateTime.now());
+                booking.setFlight(flight);
+                booking.setUser(user);
+                booking.setTotalAmount(request.getTotalAmount());
 
-        Booking savedBooking = bookingRepository.save(booking);
+                // Calculate commission for agents (20%)
+                if (com.Airlink.AirticketingSystem.model.enums.UserRole.AGENt.equals(user.getRole())) {
+                    double commission = request.getTotalAmount() * 0.20;
+                    booking.setCommission(commission);
+                }
+
+                booking.setStatus(BookingStatus.PENDING);
+
+                savedBooking = bookingRepository.save(booking);
+                break; // Success, exit retry loop
+            } catch (org.springframework.dao.DataIntegrityViolationException e) {
+                if (attempt == maxRetries - 1) {
+                    // Last attempt failed, throw exception
+                    throw new BadRequestException(
+                            "Failed to create booking after multiple attempts. Please try again.");
+                }
+                // Otherwise, retry with a new booking code
+            }
+        }
+
+        if (savedBooking == null) {
+            throw new BadRequestException("Failed to create booking");
+        }
 
         // Create passengers and attach to booking
         List<Passenger> savedPassengers = new ArrayList<>();
@@ -187,8 +213,8 @@ public class BookingServiceImpl implements BookingService {
     private String generateUniqueBookingCode() {
         String code;
         do {
-            code = UUID.randomUUID().toString().substring(0, 8).toUpperCase() + "-" + 
-                   UUID.randomUUID().toString().substring(0, 5).toUpperCase();
+            code = UUID.randomUUID().toString().substring(0, 8).toUpperCase() + "-" +
+                    UUID.randomUUID().toString().substring(0, 5).toUpperCase();
         } while (bookingRepository.existsByBookingCode(code));
         return code;
     }
@@ -197,19 +223,19 @@ public class BookingServiceImpl implements BookingService {
         if (booking == null) {
             throw new IllegalArgumentException("Booking cannot be null");
         }
-        
+
         try {
             // Get the booking with its relationships including payment
             Booking managedBooking = bookingRepository.findWithPaymentById(booking.getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Booking", booking.getId()));
-            
+
             // Create the DTO with the booking data
             BookingResponseDTO dto = new BookingResponseDTO();
             dto.setId(managedBooking.getId());
             dto.setBookingCode(managedBooking.getBookingCode());
             dto.setBookingDate(managedBooking.getBookingDate());
             dto.setTotalAmount(managedBooking.getTotalAmount());
-            
+
             // Set status from managed entity
             if (managedBooking.getStatus() != null) {
                 dto.setStatus(managedBooking.getStatus().name());

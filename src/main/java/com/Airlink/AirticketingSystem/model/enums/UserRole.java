@@ -1,5 +1,5 @@
 package com.Airlink.AirticketingSystem.model.enums;
 
 public enum UserRole {
-   ADMIN, AGENT, CUSTOMER 
+   ADMIN, AGENt, CUSTOMER
 }

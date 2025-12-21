@@ -17,22 +17,30 @@ import com.Airlink.AirticketingSystem.model.enums.PaymentStatus;
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     List<Payment> findByBooking(Booking booking);
+
     Page<Payment> findAllByStatus(PaymentStatus status, Pageable pageable);
+
     Page<Payment> findAllByBooking_Id(Long bookingId, Pageable pageable);
+
+    Page<Payment> findByBooking_User_Id(Long userId, Pageable pageable);
+
     boolean existsByPaymentReference(String paymentReference);
+
+    boolean existsByBooking_Id(Long bookingId);
+
     Optional<Payment> findByPaymentReference(String paymentReference);
-    
+
     @Query("SELECT p FROM Payment p LEFT JOIN FETCH p.booking WHERE p.id = :id")
     Optional<Payment> findByIdWithBooking(@Param("id") Long id);
-    
+
     @Override
     @org.springframework.transaction.annotation.Transactional
     <S extends Payment> S saveAndFlush(S entity);
-    
+
     @org.springframework.transaction.annotation.Transactional
     @Query("SELECT p FROM Payment p WHERE p.id = :id")
     Payment refresh(@Param("id") Long id);
-    
+
     default void refresh(Payment payment) {
         if (payment != null && payment.getId() != null) {
             Payment refreshed = refresh(payment.getId());

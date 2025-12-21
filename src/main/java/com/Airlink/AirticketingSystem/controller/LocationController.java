@@ -66,12 +66,6 @@ public class LocationController {
         return ResponseEntity.ok(locations);
     }
 
-    @GetMapping("/{id}/hierarchy")
-    public ResponseEntity<LocationResponseDTO> getLocationHierarchy(@PathVariable Long id) {
-        LocationResponseDTO location = locationService.getLocationHierarchy(id);
-        return ResponseEntity.ok(location);
-    }
-
     @PutMapping("/{id}")
     public ResponseEntity<LocationResponseDTO> updateLocation(
             @PathVariable Long id,
@@ -92,4 +86,5 @@ public class LocationController {
         return ResponseEntity.noContent().build();
     }
 }
+
 

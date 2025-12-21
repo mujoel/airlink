@@ -1,6 +1,7 @@
 package com.Airlink.AirticketingSystem.dto;
 
 import com.Airlink.AirticketingSystem.model.enums.LocationType;
+import java.util.List;
 
 public class LocationResponseDTO {
     private Long id;
@@ -9,14 +10,7 @@ public class LocationResponseDTO {
     private LocationType type;
     private Long parentId;
     private String parentName;
-    
-    // Hierarchy fields
-    private String provinceName;
-    private String districtName;
-    private String sectorName;
-    private String cellName;
-    private String villageName;
-    private String fullHierarchy;
+    private List<Long> childrenIds;
 
     public LocationResponseDTO() {}
 
@@ -27,42 +21,60 @@ public class LocationResponseDTO {
         this.type = type;
     }
 
-    // Getters and Setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-    public String getCode() { return code; }
-    public void setCode(String code) { this.code = code; }
+    public String getName() {
+        return name;
+    }
 
-    public LocationType getType() { return type; }
-    public void setType(LocationType type) { this.type = type; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public Long getParentId() { return parentId; }
-    public void setParentId(Long parentId) { this.parentId = parentId; }
+    public String getCode() {
+        return code;
+    }
 
-    public String getParentName() { return parentName; }
-    public void setParentName(String parentName) { this.parentName = parentName; }
+    public void setCode(String code) {
+        this.code = code;
+    }
 
-    // Hierarchy getters and setters
-    public String getProvinceName() { return provinceName; }
-    public void setProvinceName(String provinceName) { this.provinceName = provinceName; }
+    public LocationType getType() {
+        return type;
+    }
 
-    public String getDistrictName() { return districtName; }
-    public void setDistrictName(String districtName) { this.districtName = districtName; }
+    public void setType(LocationType type) {
+        this.type = type;
+    }
 
-    public String getSectorName() { return sectorName; }
-    public void setSectorName(String sectorName) { this.sectorName = sectorName; }
+    public Long getParentId() {
+        return parentId;
+    }
 
-    public String getCellName() { return cellName; }
-    public void setCellName(String cellName) { this.cellName = cellName; }
+    public void setParentId(Long parentId) {
+        this.parentId = parentId;
+    }
 
-    public String getVillageName() { return villageName; }
-    public void setVillageName(String villageName) { this.villageName = villageName; }
+    public String getParentName() {
+        return parentName;
+    }
 
-    public String getFullHierarchy() { return fullHierarchy; }
-    public void setFullHierarchy(String fullHierarchy) { this.fullHierarchy = fullHierarchy; }
+    public void setParentName(String parentName) {
+        this.parentName = parentName;
+    }
+
+    public List<Long> getChildrenIds() {
+        return childrenIds;
+    }
+
+    public void setChildrenIds(List<Long> childrenIds) {
+        this.childrenIds = childrenIds;
+    }
 }
 
